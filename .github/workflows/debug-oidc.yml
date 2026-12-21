@@ -1,0 +1,32 @@
+name: Debug OIDC
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment
+        type: choice
+        options: [staging, production]
+        default: staging
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  debug:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - name: Print OIDC sub claim
+        run: |
+          TOKEN=$(curl -sS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL" | jq -r .value)
+          PAYLOAD=$(echo "$TOKEN" | cut -d. -f2 | tr '_-' '/+')
+          while [ $(( ${#PAYLOAD} % 4 )) -ne 0 ]; do PAYLOAD="${PAYLOAD}="; done
+          SUB=$(echo "$PAYLOAD" | base64 -d | jq -r .sub)
+          PREFIX="${SUB%%:environment:*}"
+          {
+            echo "- sub: $SUB"
+            echo "- GITHUB_SUB_PREFIX: $PREFIX"
+          } >> "$GITHUB_STEP_SUMMARY"
